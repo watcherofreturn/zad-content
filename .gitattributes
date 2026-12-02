@@ -1,0 +1,2 @@
+# keep the files byte-for-byte as signed (no line-ending changes on Windows)
+* -text

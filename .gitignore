@@ -1,0 +1,6 @@
+# never upload a private key
+*.pem
+*.key
+*private*
+.DS_Store
+Thumbs.db
