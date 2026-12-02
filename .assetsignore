@@ -1,0 +1,7 @@
+# not published by Cloudflare
+.git
+.gitignore
+.gitattributes
+.assetsignore
+wrangler.jsonc
+*.pem
