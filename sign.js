@@ -87,7 +87,8 @@ function ask(q, hidden) {
       for (const ch of c) {
         if (ch === '\r' || ch === '\n') { inp.setRawMode(false); inp.pause(); inp.removeListener('data', on); out.write('\n'); return res(s); }
         if (ch === '\u0003') { out.write('\n'); process.exit(1); }
-        if (ch === '\u007f' || ch === '\b') s = s.slice(0, -1); else s += ch;
+        if (ch === '\u007f' || ch === '\b') { if (s.length) { s = s.slice(0, -1); out.write('\b \b'); } }
+        else if (ch >= ' ') { s += ch; out.write('*'); }      // a star for each character (control keys are ignored)
       }
     };
     inp.on('data', on);
@@ -142,7 +143,7 @@ async function sign() {
   if (prev && !changed.length && !gone.length) { verify(true); ok('nothing changed since publish ' + prev.body.seq + '; manifest.json is already signed'); return; }
   if (!fs.existsSync(KEY)) die('private key not found at ' + KEY + '\n  (plug in your USB stick and use  --key <path>,  or run  node sign.js init  the first time)');
   const pass = await ask('Password of the private key: ', true);
-  let key; try { key = crypto.createPrivateKey({key: fs.readFileSync(KEY, 'utf8'), format: 'pem', passphrase: pass}); } catch (e) { die('wrong password, or the key file is damaged'); }
+  let key; try { key = crypto.createPrivateKey({key: fs.readFileSync(KEY, 'utf8'), format: 'pem', passphrase: pass}); } catch (e) { die('wrong password (' + pass.length + ' characters typed), or the key file is damaged\n  check the keyboard language (English) and Caps Lock, then try again'); }
   const body = JSON.stringify({fmt: 1, seq: prev ? prev.body.seq + 1 : 1, at: new Date().toISOString(), files: files});
   const sig = crypto.sign('sha256', Buffer.from(body, 'utf8'), {key: key, dsaEncoding: 'ieee-p1363'}).toString('base64');
   fs.writeFileSync(MAN, JSON.stringify({fmt: 1, body: body, sig: sig}, null, 1));
