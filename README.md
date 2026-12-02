@@ -12,6 +12,7 @@ The Quran text, the interface and the app's code are **not** here, and can never
 | `public-key.txt` | your public key (safe to share; it is inside the app) |
 | `sign.js` | the signing tool (needs Node.js, nothing else) |
 | `_headers` | settings for Cloudflare (no caching of old copies, allow the app to read the files) |
+| `wrangler.jsonc`, `.assetsignore` | tell Cloudflare to publish the folder as plain files, without the Git and settings files |
 
 **Your private key is not in this folder and must never be.** By default it is `zad-content-private.pem` in your home folder (for example `C:\Users\<you>\zad-content-private.pem`).
 
@@ -52,13 +53,11 @@ node sign.js check
    File → Add local repository → choose this folder → *create a repository* if asked → **Publish repository** (untick *Keep this code private*).
    The files `.gitignore` and `.gitattributes` must go too: they stop a key from being uploaded by mistake and keep the files exactly as signed.
 
-### 5. Cloudflare
-1. Create a free account at <https://dash.cloudflare.com/sign-up> and turn on two-factor sign-in (My Profile → Authentication).
-2. **Workers & Pages → Create → Pages → Connect to Git** → connect GitHub and choose **zad-content**.
-3. Settings: Production branch **main** · Framework preset **None** · Build command **`exit 0`** · Build output directory: leave empty (the root).
-4. **Save and Deploy.** Cloudflare gives an address like **`zad-content.pages.dev`**.
-   **Send this address** (if the name was taken, Cloudflare adds letters to it, and the app must use the exact address).
-5. Test in a browser: `https://<your address>/manifest.json` must show the text of the manifest.
+### 5. Cloudflare (done on 2 Dec 2026)
+The repository is connected to a Cloudflare **Worker** named `zad-content` that publishes this folder as plain files
+(settings in `wrangler.jsonc`; `.assetsignore` keeps the Git and settings files out).
+Address: **https://zad-content.watcherofreturn.workers.dev** — every push to `main` is published automatically in a minute or two
+(Cloudflare → Workers & Pages → zad-content → Deployments).
 
 Then the app release with your public key and address can be built.
 
@@ -77,7 +76,7 @@ Then the app release with your public key and address can be built.
    node sign.js check
    ```
 4. Upload with GitHub Desktop: it lists the changed files and `manifest.json` → write a short summary (for example *Correction in Dua Kumayl*) → **Commit to main** → **Push origin**.
-5. Cloudflare publishes within about a minute. Phones take it within a day, or at once with **Settings → تحديث المحتوى → تحقق الآن**. The change appears the next time the app is opened.
+5. Cloudflare publishes within a minute or two. Phones take it within a day, or at once with **Settings → تحديث المحتوى → تحقق الآن**. The change appears the next time the app is opened.
 
 ### Undo a wrong update
 Put the previous version of the file back in `files/` (GitHub keeps every old version: open the file on GitHub → History), then sign and upload again. It gets a **higher** version number, so every phone replaces the wrong one.
@@ -104,4 +103,4 @@ node sign.js level 2 DATA
 2. The publish number is not lower than the last one the phone accepted (no going back to old files).
 3. Each file: newer version than the phone's, exact size, exact SHA-256 fingerprint, same structure as the built-in content, only the allowed formatting (`b em i span a sup br p h2 ul li small` with their known attributes; no scripts, no event attributes, no `javascript:` links).
 4. Files are saved on the phone and used from the next opening; if anything fails, the phone keeps what it has.
-5. Sources: Cloudflare first, then `cdn.jsdelivr.net/gh/watcherofreturn/zad-content@main/` as a backup.
+5. Sources: Cloudflare (`zad-content.watcherofreturn.workers.dev`) first, then `cdn.jsdelivr.net/gh/watcherofreturn/zad-content@main/` as a backup.
