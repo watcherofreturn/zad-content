@@ -90,6 +90,18 @@ node sign.js level 2 DATA
 
 ---
 
+## B2. Asking users to update the app (rare)
+
+Only after the new version is **live on both Google Play and the App Store**:
+
+```
+node sign.js update 65 42          recommended: phones below Android build 65 / iOS build 42 see «يتوفر تحديث جديد» (Update / Later, again after 3 days)
+node sign.js update 65 42 force    required: those phones show only «يُرجى تحديث التطبيق» until updated — serious problems only
+node sign.js update off            remove the notice
+node sign.js update                show the current notice
+```
+Then upload `manifest.json`. Normal signing (`node sign.js`) keeps the notice as it is. Only app releases 64 (Android) / 41 (iOS) and later understand it.
+
 ## C. Rules for the key
 
 - Never upload the `.pem` file, never email or chat it, never put it in a zip of the project.

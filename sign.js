@@ -7,6 +7,10 @@
                           then signs manifest.json with your private key
    node sign.js check     checks manifest.json and every file, exactly as the app does
    node sign.js level 2 DATA EN   (rare) only app releases that support content level 2 may take these files
+   node sign.js update 65 42          ask phones older than Android build 65 / iOS build 42 to update («Update / Later»)
+   node sign.js update 65 42 force    the same, but required: the old version stops until it is updated (serious problems only)
+   node sign.js update off            no update notice
+   node sign.js update                show the current notice
 
    Options:  --key <path>   where the private key is (default: zad-content-private.pem in your home folder)
 
@@ -144,7 +148,9 @@ async function sign() {
   if (!fs.existsSync(KEY)) die('private key not found at ' + KEY + '\n  (plug in your USB stick and use  --key <path>,  or run  node sign.js init  the first time)');
   const pass = await ask('Password of the private key: ', true);
   let key; try { key = crypto.createPrivateKey({key: fs.readFileSync(KEY, 'utf8'), format: 'pem', passphrase: pass}); } catch (e) { die('wrong password (' + pass.length + ' characters typed), or the key file is damaged\n  check the keyboard language (English) and Caps Lock, then try again'); }
-  const body = JSON.stringify({fmt: 1, seq: prev ? prev.body.seq + 1 : 1, at: new Date().toISOString(), files: files});
+  const o = {fmt: 1, seq: prev ? prev.body.seq + 1 : 1, at: new Date().toISOString(), files: files};
+  if (prev && prev.body.app) o.app = prev.body.app;          // the update notice stays as it was
+  const body = JSON.stringify(o);
   const sig = crypto.sign('sha256', Buffer.from(body, 'utf8'), {key: key, dsaEncoding: 'ieee-p1363'}).toString('base64');
   fs.writeFileSync(MAN, JSON.stringify({fmt: 1, body: body, sig: sig}, null, 1));
   const m = verify(true);
@@ -167,12 +173,39 @@ async function setLevel() {
   verify(true); ok('only app releases with content level ' + build + ' or higher will take: ' + names.join(', '));
 }
 
+function appText(a) { return !a ? 'no update notice' : (a.f ? 'REQUIRED' : 'recommended') + ' update for Android builds below ' + (a.a || '-') + ' and iOS builds below ' + (a.i || '-'); }
+async function setUpdate() {
+  const m = readMan(); if (!m) die('sign once before using update');
+  if (!args[1]) { verify(true); ok('now: ' + appText(m.body.app)); return; }
+  let app = null;
+  if (args[1] !== 'off') {
+    const a = parseInt(args[1], 10), i = parseInt(args[2], 10), f = args[3] === 'force';
+    if (!(a > 0) || !(i > 0) || (args[3] && !f)) die('usage:  node sign.js update <android build> <ios build> [force]   or   node sign.js update off');
+    app = {a: a, i: i, f: f};
+    if (f) {
+      console.log('\nREQUIRED update: phones with an older version will show only «يُرجى تحديث التطبيق» until they update.');
+      console.log('Use it only after the new version is live on BOTH Google Play and the App Store.');
+      const y = await ask('Type YES to continue: ', false); if (y !== 'YES') die('cancelled');
+    }
+  }
+  if (!fs.existsSync(KEY)) die('private key not found at ' + KEY);
+  const pass = await ask('Password of the private key: ', true);
+  let key; try { key = crypto.createPrivateKey({key: fs.readFileSync(KEY, 'utf8'), format: 'pem', passphrase: pass}); } catch (e) { die('wrong password (' + pass.length + ' characters typed), or the key file is damaged'); }
+  if (app) m.body.app = app; else delete m.body.app;
+  m.body.seq++; m.body.at = new Date().toISOString();
+  const body = JSON.stringify(m.body), sig = crypto.sign('sha256', Buffer.from(body, 'utf8'), {key: key, dsaEncoding: 'ieee-p1363'}).toString('base64');
+  fs.writeFileSync(MAN, JSON.stringify({fmt: 1, body: body, sig: sig}, null, 1));
+  verify(true); ok('signed publish ' + m.body.seq + ': ' + appText(app));
+  console.log('\nNow upload manifest.json to GitHub.\n');
+}
+
 (async function () {
   const [maj] = process.versions.node.split('.').map(Number);
   if (maj < 18) die('Node.js 18 or later is needed (you have ' + process.versions.node + ')');
   if (cmd === 'init') await init();
   else if (cmd === 'check') verify(false);
   else if (cmd === 'level') await setLevel();
+  else if (cmd === 'update') await setUpdate();
   else if (cmd === 'sign') await sign();
-  else die('unknown command: ' + cmd + '   (use: init, check, level, or nothing to sign)');
+  else die('unknown command: ' + cmd + '   (use: init, check, level, update, or nothing to sign)');
 })();
